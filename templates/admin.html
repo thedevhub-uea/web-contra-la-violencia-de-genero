@@ -151,7 +151,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/burbuja-estilo.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
 </head>
-<body class="admin" data-api-estado="{{ url_for('admin_estado') }}" data-version="{{ version }}"
+<body class="admin" data-api-estado="{{ url_for('admin_estado') }}" data-api-version="{{ url_for('api_version_panel') }}" data-version="{{ version }}"
       data-textos='{{ {
         "en_directo": _("En directo · {hora}"),
         "sin_conexion": _("Sin conexión: reintentando…"),

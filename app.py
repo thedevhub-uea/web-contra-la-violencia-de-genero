@@ -506,6 +506,14 @@ def create_app():
             resp.headers["Referrer-Policy"] = "same-origin"
         return resp
 
+    @app.after_request
+    def cors_api_publica(resp):
+        # En The Dev Hub la web se sirve en un sandbox (origen opaco): para el navegador, que pantalla.js pida
+        # /api/* es una petición a otro origen. Son datos públicos y sin credenciales: cualquiera puede leerlos.
+        if request.path.startswith("/api/"):
+            resp.headers["Access-Control-Allow-Origin"] = "*"
+        return resp
+
     @app.get("/admin")
     @requiere_rol("admin")
     def admin():
@@ -528,6 +536,14 @@ def create_app():
             resaltar=aviso["resaltar"] if aviso else None,
             version=version,
         )
+
+    @app.get("/api/version-panel")
+    def api_version_panel():
+        """Solo la «versión» del panel (una huella, sin datos). Dentro de un sandbox el panel no puede usar
+        /admin/estado (no se envía la autenticación): consulta esto y, si cambia, recarga la página."""
+        resp = jsonify({"version": db.version_panel()})
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @app.get("/admin/estado")
     @requiere_rol("admin")

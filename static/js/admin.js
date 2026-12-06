@@ -22,6 +22,9 @@
 (function () {
   'use strict';
 
+  // En un sandbox sin allow-same-origin (The Dev Hub) el origen es opaco: fetch() no lleva la autenticación
+  // Basic, así que el panel funciona como sin JavaScript (envío normal de formularios) y recarga si hay novedades.
+  var AISLADO = window.origin === 'null';
   var SONDEO_MS = 4000;   // cada cuánto se pregunta si hay novedades (solo con la pestaña visible)
 
   var norm = function (s) {
@@ -247,6 +250,11 @@
 
   // ---------- Enviar acciones con fetch ----------
   function enviar(form) {
+    if (AISLADO) {
+      form.dataset.confirmado = '1';
+      if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.submit();
+      return;
+    }
     var boton = form.querySelector('button[type=submit]');
     if (boton && boton.getAttribute('aria-busy') === 'true') return;
     var bloque = form.closest('[data-vivo]');
@@ -317,6 +325,8 @@
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form.closest('main') || form.method === 'dialog') return;
+    // Aislado: envío normal (el servidor redirige al panel con el aviso), salvo confirmar antes de borrar
+    if (AISLADO && (!form.hasAttribute('data-confirmar') || form.dataset.confirmado === '1')) return;
     e.preventDefault();
     if (form.hasAttribute('data-confirmar')) confirmar(form); else enviar(form);
   });
@@ -330,13 +340,29 @@
 
   // ---------- Novedades: sondeo de /admin/estado ----------
   var urlEstado = document.body.dataset.apiEstado;
+  var urlVersion = document.body.dataset.apiVersion;
   function sondear() {
+    if (AISLADO) return sondearAislado();
     if (document.hidden || !urlEstado) return;
     fetch(urlEstado, { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
       .then(function (d) {
         marcarConexion(true);
         if (d.version !== version || pendiente) refrescar();
+      })
+      .catch(function () { marcarConexion(false); });
+  }
+  // Aislado: sin autenticación solo se puede saber si algo ha cambiado; entonces se recarga el panel
+  // (si no se está escribiendo ni hay un diálogo abierto).
+  function sondearAislado() {
+    if (document.hidden || !urlVersion) return;
+    fetch(urlVersion, { cache: 'no-store', credentials: 'omit' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (d) {
+        marcarConexion(true);
+        var activo = document.activeElement;
+        var escribiendo = activo && /^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName);
+        if (d.version !== version && !escribiendo && !(dialogo && dialogo.open)) location.reload();
       })
       .catch(function () { marcarConexion(false); });
   }
